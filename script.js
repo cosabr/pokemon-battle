@@ -12,9 +12,6 @@ const API = 'https://pokeapi.co/api/v2/pokemon/';
 async function fetchPokemon(name) {
     //https://pokeapi.co/api/v2/pokemon/pikachu(name)
     const res = await fetch(API + encodeURIComponent(name));
-    if (!res.ok) {
-        throw new Error('not-found');
-    }
     return res.json();
     }
 
@@ -110,7 +107,6 @@ function buildBattle(p1, p2) {
     return battle;
 }
 
-//requirements for the form submission
 form.addEventListener('submit', async (event) => {
     event.preventDefault();
 
@@ -119,13 +115,13 @@ form.addEventListener('submit', async (event) => {
     const name1 = raw1.trim().toLowerCase();
     const name2 = raw2.trim().toLowerCase();
 
-    //1.	Either input is empty or only spaces
+    //1. Either input is empty or only spaces
     if (name1 === '' || name2 === '') {
         messageEl.textContent = 'Both Pokemon names are required.';
         return;
     }
 
-    //2.	The two names are the same
+    //2. The two names are the same
     if (name1 === name2) {
         messageEl.textContent = 'Please enter two different Pokemon.';
         return;
@@ -135,35 +131,43 @@ form.addEventListener('submit', async (event) => {
     input1.value = '';
     input2.value = '';
 
-    let p1, p2;
+    let p1 = null;
+    let p2 = null;
+    let errorType = null;
+    let missingName = null;
+
     try {
-        //Fetch both Pokemon at the same time
-        [p1, p2] = await Promise.all([
-        fetchPokemon(name1),
-        fetchPokemon(name2),
-        ]);
+        const res1 = await fetch(API + encodeURIComponent(name1));
+        // The check is removed here
+        p1 = await res1.json();
     } catch (err) {
-        if (err.message === 'not found') {
-        //if failed, see which one failed by trying individually.
-        let missing = null;
-        try { await fetchPokemon(name1); } catch { missing = name1; }
-        if (missing === null) {
-            try { await fetchPokemon(name2); } catch { missing = name2; }
+        errorType = 'network';
+    }
+
+    if (!errorType) {
+        try {
+            const res2 = await fetch(API + encodeURIComponent(name2));
+            // The check is removed here
+            p2 = await res2.json();
+        } catch (err) {
+            errorType = 'network';
         }
-        messageEl.textContent = `Couldn't find "${missing}".`;
-        } else {
-        // Network failure (TypeError from fetch, DNS, etc.)
+    }
+
+    // Handle the errors
+    if (errorType === 'not-found') {
+        messageEl.textContent = `Couldn't find "${missingName}".`;
+        return;
+    } else if (errorType === 'network') {
         messageEl.textContent = "PokeAPI couldn't be reached.";
-        }
         return;
     }
 
-    //if both Pokemon are valid, clear the message and append the battle card
+    // Success: clear message and append battle
     messageEl.textContent = '';
     logEl.appendChild(buildBattle(p1, p2));
     updateCount();
 });
-
 //Clear All
 clearBtn.addEventListener('click', () => {
     //remove every battle
